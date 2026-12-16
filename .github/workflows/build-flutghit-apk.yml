@@ -75,15 +75,16 @@ jobs:
 
           echo "TARGET_PKG=$TARGET_PKG" >> "$GITHUB_ENV"
 
-      - name: Fix package imports & install dependencies & build FlutGhit APK
+      - name: Fix package imports & dot-shorthands & build FlutGhit APK
         run: |
           cd "$FINAL_APP_DIR"
           rm -rf test
 
-          # Perbaiki import package yang salah nama paketnya (misalnya iphone18_ios27_liquid_glass)
           if [ -d "lib" ]; then
             find lib -type f -name "*.dart" -exec sed -i "s|package:iphone18_ios27_liquid_glass/|package:${TARGET_PKG}/|g" {} +
             find lib -type f -name "*.dart" -exec sed -i "s|package:material_ui/material_ui.dart|package:flutter/material.dart|g" {} +
+            find lib -type f -name "*.dart" -exec sed -i -E 's/([[:space:]:(])\.fromSeed\(/\1ColorScheme.fromSeed(/g' {} +
+            find lib -type f -name "*.dart" -exec sed -i -E 's/([[:space:]:(])\.center([[:space:]),;])/\1MainAxisAlignment.center\2/g' {} +
           fi
 
           flutter pub get
