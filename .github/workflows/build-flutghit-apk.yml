@@ -60,7 +60,6 @@ jobs:
           if [ ! -d "$PROJECT_DIR/android" ]; then
             flutter create --project-name flutghit --org com.example.flutghit "$PWD/flutghit_build"
 
-            # Timpa folder lib dan assets dengan kode serta gambar asli dari zip
             if [ -d "$PROJECT_DIR/lib" ]; then
               rm -rf "$PWD/flutghit_build/lib"
               cp -r "$PROJECT_DIR/lib" "$PWD/flutghit_build/lib"
@@ -71,7 +70,6 @@ jobs:
               cp -r "$PROJECT_DIR/assets" "$PWD/flutghit_build/assets"
             fi
 
-            # Pertahankan name: flutghit di pubspec.yaml agar konsisten dengan folder proyek baru
             if [ -f "$PROJECT_DIR/pubspec.yaml" ]; then
               awk 'BEGIN{replaced=0} /^name:/ && !replaced {print "name: flutghit"; replaced=1; next} {print}' "$PROJECT_DIR/pubspec.yaml" > "$PWD/flutghit_build/pubspec.yaml"
             fi
@@ -89,10 +87,8 @@ jobs:
           fi
 
           echo "TARGET_PKG=$TARGET_PKG" >> "$GITHUB_ENV"
-          echo "=== File di FINAL_APP_DIR/lib ==="
-          find "$PWD/flutghit_build/lib" -maxdepth 3 2>/dev/null || true
 
-      - name: Fix package imports & dot-shorthands & build FlutGhit APK
+      - name: Fix Dart code & Gradle Kotlin version & build FlutGhit APK
         run: |
           cd "$FINAL_APP_DIR"
           rm -rf test
@@ -102,6 +98,12 @@ jobs:
             find lib -type f -name "*.dart" -exec sed -i "s|package:material_ui/material_ui.dart|package:flutter/material.dart|g" {} +
             find lib -type f -name "*.dart" -exec sed -i -E 's/([[:space:]:(])\.fromSeed\(/\1ColorScheme.fromSeed(/g' {} +
             find lib -type f -name "*.dart" -exec sed -i -E 's/([[:space:]:(])\.center([[:space:]),;])/\1MainAxisAlignment.center\2/g' {} +
+            find lib -type f -name "*.dart" -exec sed -i "s|CupertinoIcons\.flashlight_on_fill|CupertinoIcons.lightbulb_fill|g" {} +
+          fi
+
+          # Cegah resolusi Kotlin 2.3.20 yang gagal di-parse di Gradle
+          if [ -d "android" ]; then
+            find android -type f \( -name "*.kts" -o -name "*.gradle" \) -exec sed -i -E 's/2\.3\.20/2.1.0/g' {} +
           fi
 
           flutter pub get
