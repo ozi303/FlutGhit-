@@ -54,14 +54,17 @@ jobs:
             exit 1
           fi
           PROJECT_DIR=$(dirname "$PUBSPEC_PATH")
+          PKG_NAME=$(grep -E '^name:' "$PUBSPEC_PATH" | head -n 1 | awk '{print $2}' | tr -d '\r"')
 
           if [ ! -d "$PROJECT_DIR/android" ]; then
             flutter create --project-name flutghit --org com.example.flutghit "$PWD/flutghit_build"
             cp -rn "$PROJECT_DIR/lib" "$PWD/flutghit_build/" 2>/dev/null || true
             cp -rn "$PROJECT_DIR/assets" "$PWD/flutghit_build/" 2>/dev/null || true
             cp -f "$PROJECT_DIR/pubspec.yaml" "$PWD/flutghit_build/pubspec.yaml" 2>/dev/null || true
+            TARGET_PKG="flutghit"
             echo "FINAL_APP_DIR=$PWD/flutghit_build" >> "$GITHUB_ENV"
           else
+            TARGET_PKG="${PKG_NAME:-flutghit}"
             echo "FINAL_APP_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           fi
 
@@ -70,12 +73,20 @@ jobs:
             sed -i 's/android:label="[^"]*"/android:label="FlutGhit"/g' "$MANIFEST_PATH"
           fi
 
-      - name: Install dependencies & build FlutGhit APK
+          echo "TARGET_PKG=$TARGET_PKG" >> "$GITHUB_ENV"
+
+      - name: Fix package imports & install dependencies & build FlutGhit APK
         run: |
           cd "$FINAL_APP_DIR"
           rm -rf test
+
+          # Perbaiki import package yang salah nama paketnya (misalnya iphone18_ios27_liquid_glass)
+          if [ -d "lib" ]; then
+            find lib -type f -name "*.dart" -exec sed -i "s|package:iphone18_ios27_liquid_glass/|package:${TARGET_PKG}/|g" {} +
+            find lib -type f -name "*.dart" -exec sed -i "s|package:material_ui/material_ui.dart|package:flutter/material.dart|g" {} +
+          fi
+
           flutter pub get
-          flutter analyze || true
           flutter build apk --release
 
       - name: Upload FlutGhit APK artifact
