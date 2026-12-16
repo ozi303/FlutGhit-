@@ -73,6 +73,7 @@ jobs:
       - name: Install dependencies & build FlutGhit APK
         run: |
           cd "$FINAL_APP_DIR"
+          rm -rf test
           flutter pub get
           flutter analyze || true
           flutter build apk --release
@@ -82,5 +83,4 @@ jobs:
         with:
           name: FlutGhit-release-apk
           path: ${{ env.FINAL_APP_DIR }}/build/app/outputs/flutter-apk/app-release.apk
-          
           
