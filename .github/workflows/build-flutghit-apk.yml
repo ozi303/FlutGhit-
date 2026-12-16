@@ -17,12 +17,10 @@ jobs:
           mkdir -p cloud_download extracted_app
           FILE_ID="1CW5zmZGE5waf1toWTwa4h8wHequyhbXQ"
 
-          # Coba unduh langsung via endpoint unduhan Google Drive
           curl -L -c cookies.txt -b cookies.txt \
             "https://drive.google.com/uc?export=download&id=${FILE_ID}" \
             -o cloud_download/source.zip
 
-          # Jika Google Drive mengembalikan halaman konfirmasi (untuk file besar/scan), ambil token konfirmasi
           if ! unzip -tq cloud_download/source.zip >/dev/null 2>&1; then
             CONFIRM_CODE=$(grep -o 'confirm=[0-9A-Za-z_]*' cloud_download/source.zip | head -n 1 | cut -d'=' -f2)
             if [ -z "$CONFIRM_CODE" ]; then
@@ -40,8 +38,13 @@ jobs:
       - name: Extract zip in GitHub cloud
         run: |
           unzip -o cloud_download/source.zip -d extracted_app
-          echo "=== Extracted contents ==="
           find extracted_app -maxdepth 4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
 
       - name: Locate Flutter project & set app name FlutGhit
         run: |
@@ -51,9 +54,7 @@ jobs:
             exit 1
           fi
           PROJECT_DIR=$(dirname "$PUBSPEC_PATH")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-          # Jika folder android belum ada di dalam paket UI, buat kerangka proyek Flutter baru lalu salin isi proyeknya
           if [ ! -d "$PROJECT_DIR/android" ]; then
             flutter create --project-name flutghit --org com.example.flutghit "$PWD/flutghit_build"
             cp -rn "$PROJECT_DIR/lib" "$PWD/flutghit_build/" 2>/dev/null || true
@@ -64,17 +65,10 @@ jobs:
             echo "FINAL_APP_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           fi
 
-          # Ubah android:label menjadi FlutGhit jika AndroidManifest.xml tersedia
           MANIFEST_PATH=$(find "$PWD/flutghit_build/android/app/src/main" "$PROJECT_DIR/android/app/src/main" -name "AndroidManifest.xml" 2>/dev/null | head -n 1)
           if [ -n "$MANIFEST_PATH" ]; then
             sed -i 's/android:label="[^"]*"/android:label="FlutGhit"/g' "$MANIFEST_PATH"
           fi
-
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
 
       - name: Install dependencies & build FlutGhit APK
         run: |
@@ -88,4 +82,5 @@ jobs:
         with:
           name: FlutGhit-release-apk
           path: ${{ env.FINAL_APP_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+          
           
